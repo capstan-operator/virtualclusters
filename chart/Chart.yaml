@@ -1,0 +1,13 @@
+apiVersion: v2
+name: virtualclusters
+description: Run k3k virtual clusters from a single custom resource
+type: application
+version: 0.1.0
+appVersion: "latest"
+home: https://github.com/capstan-operator/virtualclusters
+sources:
+  - https://github.com/capstan-operator/virtualclusters
+maintainers:
+  - name: Bruno Bernard
+annotations:
+  artifacthub.io/license: MIT

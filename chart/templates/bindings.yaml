@@ -1,0 +1,30 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app.kubernetes.io/name: virtualclusters
+  name: virtualclusters
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: virtualclusters
+subjects:
+- kind: ServiceAccount
+  name: virtualclusters
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  labels:
+    app.kubernetes.io/name: virtualclusters
+  name: virtualclusters-webhooks
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: virtualclusters-webhooks
+subjects:
+- kind: ServiceAccount
+  name: virtualclusters
+  namespace: {{ .Release.Namespace }}

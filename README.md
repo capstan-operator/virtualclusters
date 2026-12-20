@@ -15,6 +15,7 @@ A tenant writes one `VirtualCluster`. The operator creates the k3k `Cluster`, th
 Install k3k.
 
 ```bash
+helm repo add k3k https://rancher.github.io/k3k
 helm install k3k k3k/k3k --version 1.1.0 -n k3k-system --create-namespace
 ```
 
@@ -24,14 +25,21 @@ Install the Gateway API CRDs.
 kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml
 ```
 
-Build the manifests, then apply them.
+Install the operator from the OCI chart.
 
 ```bash
-capstan build --out=deploy
-kubectl apply -f deploy/crds -f deploy/rbac -f deploy/operator -f deploy/webhooks
+helm install virtualclusters oci://ghcr.io/capstan-operator/charts/virtualclusters \
+  --namespace virtualclusters --create-namespace
 ```
 
-The operator serves its webhooks and needs two or more replicas.
+The image is `ghcr.io/capstan-operator/virtualclusters`, for `linux/amd64` and `linux/arm64`. The chart runs two replicas, because the operator serves its own webhooks. Values: `image.*`, `replicaCount`, `resources`, `podAnnotations`, `imagePullSecrets`, `nodeSelector`, `tolerations`, `affinity` and `extraEnv`.
+
+Helm installs the CRDs once and never upgrades them. After each chart upgrade, apply them again.
+
+```bash
+helm show crds oci://ghcr.io/capstan-operator/charts/virtualclusters --version <version> \
+  | kubectl apply --server-side -f -
+```
 
 ## Quick start
 

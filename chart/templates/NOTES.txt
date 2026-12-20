@@ -1,0 +1,12 @@
+virtualclusters {{ .Chart.AppVersion }} is installed in {{ .Release.Namespace }}.
+
+It needs these in the cluster:
+  - k3k 1.1.0 (chart k3k from https://rancher.github.io/k3k)
+  - the Gateway API CRDs with TLSRoute (v1.7.0)
+  - an ingress controller or a Gateway controller with TLS passthrough
+
+Check the operator:
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "virtualclusters.name" . }}
+
+Helm applies crds/ once and never upgrades it. After a chart upgrade, apply the CRDs:
+  helm show crds oci://ghcr.io/capstan-operator/charts/virtualclusters --version {{ .Chart.Version }} | kubectl apply --server-side -f -

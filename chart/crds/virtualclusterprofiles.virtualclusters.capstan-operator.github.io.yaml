@@ -1,0 +1,108 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: virtualclusterprofiles.virtualclusters.capstan-operator.github.io
+spec:
+  group: virtualclusters.capstan-operator.github.io
+  names:
+    kind: VirtualClusterProfile
+    listKind: VirtualClusterProfileList
+    plural: virtualclusterprofiles
+    shortNames:
+    - vcp
+    singular: virtualclusterprofile
+  scope: Cluster
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        description: VirtualClusterProfile holds values for the fields that a VirtualCluster
+          leaves empty. A VirtualCluster picks it with an annotation.
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: VirtualClusterProfileSpec has the fields of a VirtualClusterSpec,
+              except the hostname. Every field is optional.
+            properties:
+              expose:
+                description: Expose is how the API server is reached.
+                properties:
+                  gateway:
+                    description: Gateway makes the operator create a Gateway API TLSRoute.
+                    properties:
+                      name:
+                        description: Name is the Gateway.
+                        type: string
+                      namespace:
+                        description: Namespace is the namespace of the Gateway.
+                        type: string
+                      sectionName:
+                        description: SectionName is the TLS listener, in Passthrough
+                          mode, on the Gateway.
+                        type: string
+                    type: object
+                  ingress:
+                    description: Ingress makes k3k create an Ingress.
+                    properties:
+                      annotations:
+                        additionalProperties:
+                          type: string
+                        description: Annotations are copied onto the Ingress. They
+                          must ask the controller for TLS passthrough.
+                        type: object
+                      className:
+                        description: ClassName is the IngressClass of the Ingress.
+                        type: string
+                    type: object
+                type: object
+                x-kubernetes-validations:
+                - message: set exactly one of ingress and gateway.
+                  rule: has(self.ingress) != has(self.gateway)
+              mode:
+                description: Mode is shared or virtual.
+                enum:
+                - shared
+                - virtual
+                type: string
+              nodes:
+                description: Nodes is 1, 2, 3 or 5.
+                enum:
+                - 1
+                - 2
+                - 3
+                - 5
+                format: int32
+                type: integer
+              storage:
+                description: Storage is the persistent volume of each server.
+                properties:
+                  class:
+                    description: Class is the StorageClass. Left out, the default
+                      StorageClass of the cluster is used. It cannot change.
+                    type: string
+                  size:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    description: Size is the size of the volume of each server. It
+                      can grow, never shrink, and only when the StorageClass allows
+                      expansion.
+                    pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                    x-kubernetes-int-or-string: true
+                type: object
+              version:
+                description: Version is the K3s version, such as v1.32.1-k3s1.
+                type: string
+            type: object
+            x-kubernetes-validations:
+            - message: shared mode takes 1 or 3 nodes.
+              rule: '!has(self.mode) || self.mode != ''shared'' || !has(self.nodes)
+                || self.nodes == 1 || self.nodes == 3'
+        type: object
+    served: true
+    storage: true

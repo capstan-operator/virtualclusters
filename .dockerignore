@@ -1,0 +1,9 @@
+.git
+.github
+.agents
+.env
+bin
+deploy
+chart
+scripts
+*.md
