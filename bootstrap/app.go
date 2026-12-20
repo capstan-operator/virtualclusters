@@ -16,11 +16,11 @@ import (
 func Options() operator.Options {
 	return operator.Options{
 		Name:  "virtualclusters",
-		Group: "virtualclusters.capstan-operator.github.io",
+		Group: v1.Group,
 
 		Resources: []operator.Kind{
 			operator.KindOf(v1.GroupVersion, &v1.VirtualCluster{}),
-			operator.KindOf(v1.GroupVersion, &v1.VirtualClusterSettings{}),
+			operator.KindOf(v1.GroupVersion, &v1.VirtualClusterProfile{}),
 		},
 
 		Requires: []operator.Kind{

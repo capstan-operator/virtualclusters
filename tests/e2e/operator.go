@@ -36,7 +36,7 @@ func (e *env) runOperator() {
 	root := repositoryRoot(e)
 	operator := e.startIn(root, "operator", e.installCapstan(root), "dev", "--yes", "--kubeconfig", e.kubeconfig,
 		"--metrics-port", strconv.Itoa(freePort(e.t)), "--webhook-port", strconv.Itoa(freePort(e.t)))
-	crd := "crd/virtualclustersettings." + domain
+	crd := "crd/virtualclusters." + group
 	eventually(e.t, 4*time.Minute, "the operator installs its CRDs", func() error {
 		if !operator.running() {
 			e.t.Fatal("capstan dev exited before it installed the CRDs")

@@ -16,16 +16,30 @@ concurrency:
 jobs:
   e2e:
     if: github.event_name != 'pull_request' || github.event.label.name == 'e2e'
-    name: ${{ matrix.controller }}
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        controller: [ingress-nginx, haproxy, traefik, envoy-gateway, istio, cilium]
+        include:
+          - name: ingress-nginx
+            run: TestExposure/ingress-nginx$
+          - name: haproxy
+            run: TestExposure/haproxy$
+          - name: traefik
+            run: TestExposure/traefik$
+          - name: envoy-gateway
+            run: TestExposure/envoy-gateway$
+          - name: istio
+            run: TestExposure/istio$
+          - name: cilium
+            run: TestExposure/cilium$
+          - name: envoy-gateway-virtual
+            run: TestVirtualMode$
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: go test -tags e2e ./tests/e2e -run 'TestExposure/${{ matrix.controller }}$' -timeout 25m
+      - run: go test -tags e2e ./tests/e2e -run '${{ matrix.run }}' -timeout 25m

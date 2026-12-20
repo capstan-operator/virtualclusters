@@ -21,7 +21,7 @@ const (
 	k3kTerminating  = "Terminating"
 )
 
-func observe(virtualCluster *v1.VirtualCluster, cluster *k3k.Cluster, result *operator.Result) *operator.Result {
+func observe(virtualCluster *v1.VirtualCluster, cluster *k3k.Cluster, growing string, result *operator.Result) *operator.Result {
 	virtualCluster.Status.Phase = v1.Provisioning
 	virtualCluster.Status.Endpoint = ""
 
@@ -34,8 +34,13 @@ func observe(virtualCluster *v1.VirtualCluster, cluster *k3k.Cluster, result *op
 
 	switch phase := cluster.Status.Phase; phase {
 	case k3kReady:
-		virtualCluster.Status.Phase = v1.Ready
 		virtualCluster.Status.Endpoint = "https://" + virtualCluster.Spec.Hostname
+		if growing != "" {
+			virtualCluster.Status.Phase = v1.Resizing
+
+			return result.NotReadyf(ReasonResizing, "%s", growing)
+		}
+		virtualCluster.Status.Phase = v1.Ready
 
 		return result.Ready(ReasonClusterReady, "serving at %s.", virtualCluster.Status.Endpoint)
 	case k3kFailed:

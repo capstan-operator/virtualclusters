@@ -8,46 +8,91 @@ import (
 	"github.com/capstan-operator/virtualclusters/tests/factory"
 )
 
-func TestTheSchemaRejectsAHostnameOutsideTheDomain(t *testing.T) {
-	cluster := tests.New(t)
-
-	cluster.AssertCreateRejected(factory.VirtualCluster(factory.InTheTestNamespace(), factory.Serving("alice.example.com")), "hostname")
+func aVirtualCluster(modify ...func(*v1.VirtualCluster)) *v1.VirtualCluster {
+	return factory.VirtualCluster(append([]func(*v1.VirtualCluster){factory.InTheTestNamespace()}, modify...)...)
 }
 
-func TestTheSchemaRejectsAHostnameWithTwoLabels(t *testing.T) {
+func TestTheSchemaRejectsAHostnameThatIsNotAnRFC1123Name(t *testing.T) {
 	cluster := tests.New(t)
 
-	cluster.AssertCreateRejected(factory.VirtualCluster(factory.InTheTestNamespace(), factory.Serving("kubernetes.default."+v1.Domain)), "hostname")
+	for _, hostname := range []string{"Alice.k8s.acme.com", "alice_one.k8s.acme.com", "-alice.k8s.acme.com", "alice..acme.com", "alice.k8s.acme.com."} {
+		cluster.AssertCreateRejected(aVirtualCluster(factory.Serving(hostname)), "hostname")
+	}
+}
+
+func TestTheSchemaAcceptsAHostnameWithAnyNumberOfLabels(t *testing.T) {
+	cluster := tests.New(t)
+
+	cluster.Create(aVirtualCluster(factory.Serving("alice.k8s.acme.com")))
+	cluster.Create(aVirtualCluster(func(o *v1.VirtualCluster) { o.Name = "bob"; o.Spec.Hostname = "bob.example.org" }))
 }
 
 func TestTheSchemaRejectsAChangeOfHostname(t *testing.T) {
 	cluster := tests.New(t)
-	cluster.Create(factory.VirtualCluster(factory.InTheTestNamespace()))
+	cluster.Create(aVirtualCluster())
 
-	cluster.AssertUpdateRejected[v1.VirtualCluster]("alice", "immutable", func(o *v1.VirtualCluster) {
-		o.Spec.Hostname = "bob." + v1.Domain
-	})
+	cluster.AssertUpdateRejected[v1.VirtualCluster]("alice", "immutable", func(o *v1.VirtualCluster) { o.Spec.Hostname = "bob.k8s.acme.com" })
 }
 
-func TestTheSchemaRejectsGatewayExposureWithoutAGatewayName(t *testing.T) {
+func TestTheSchemaRejectsAChangeOfMode(t *testing.T) {
 	cluster := tests.New(t)
+	cluster.Create(aVirtualCluster())
 
-	cluster.AssertCreateRejected(factory.Settings(factory.ExposedThroughGateway(v1.GatewaySettings{Namespace: "traefik"})), "gateway.name is required")
+	cluster.AssertUpdateRejected[v1.VirtualCluster]("alice", "immutable", func(o *v1.VirtualCluster) { o.Spec.Mode = v1.Virtual })
 }
 
-func TestTheSchemaAcceptsGatewayExposureWithAGatewayName(t *testing.T) {
+func TestTheSchemaRejectsAChangeOfStorageClass(t *testing.T) {
 	cluster := tests.New(t)
+	cluster.Create(aVirtualCluster(factory.WithStorage("fast", "5Gi")))
 
-	cluster.Create(factory.Settings(factory.ExposedThroughGateway(v1.GatewaySettings{Name: "traefik", Namespace: "traefik"})))
+	cluster.AssertUpdateRejected[v1.VirtualCluster]("alice", "storage.class is immutable", func(o *v1.VirtualCluster) { o.Spec.Storage.Class = "slow" })
 }
 
-func TestTheSchemaDefaultsTheIngressAnnotationsToNginxPassthrough(t *testing.T) {
+func TestTheSchemaRejectsAStorageClassAddedAfterCreation(t *testing.T) {
 	cluster := tests.New(t)
-	cluster.Create(factory.Settings(factory.ExposedThroughIngress("nginx", nil)))
+	cluster.Create(aVirtualCluster())
 
-	got := cluster.Get[v1.VirtualClusterSettings]("cluster").Spec.Ingress.Annotations
+	cluster.AssertUpdateRejected[v1.VirtualCluster]("alice", "storage.class is immutable", func(o *v1.VirtualCluster) { o.Spec.Storage.Class = "slow" })
+}
 
-	if got["nginx.ingress.kubernetes.io/ssl-passthrough"] != "true" {
-		t.Errorf("annotations = %v, want the nginx ssl-passthrough annotation", got)
+func TestTheSchemaTakesOnlyOneTwoThreeOrFiveNodes(t *testing.T) {
+	cluster := tests.New(t)
+
+	cluster.AssertCreateRejected(aVirtualCluster(factory.WithMode(v1.Virtual), factory.WithNodes(4)), "nodes")
+	cluster.AssertCreateRejected(aVirtualCluster(factory.WithMode(v1.Virtual), factory.WithNodes(7)), "nodes")
+}
+
+func TestTheSchemaRejectsTwoNodesInSharedMode(t *testing.T) {
+	cluster := tests.New(t)
+
+	cluster.AssertCreateRejected(aVirtualCluster(factory.WithMode(v1.Shared), factory.WithNodes(2)), "shared mode takes 1 or 3 nodes")
+	cluster.AssertCreateRejected(aVirtualCluster(factory.WithMode(v1.Shared), factory.WithNodes(5)), "shared mode takes 1 or 3 nodes")
+}
+
+func TestTheSchemaAcceptsThreeNodesInSharedModeAndTwoInVirtualMode(t *testing.T) {
+	cluster := tests.New(t)
+
+	cluster.Create(aVirtualCluster(factory.WithMode(v1.Shared), factory.WithNodes(3)))
+	cluster.Create(aVirtualCluster(func(o *v1.VirtualCluster) { o.Name = "bob"; o.Spec.Mode = v1.Virtual; o.Spec.Nodes = 2 }))
+}
+
+func TestTheSchemaRejectsAnExposeWithBothIngressAndGateway(t *testing.T) {
+	cluster := tests.New(t)
+	both := func(o *v1.VirtualCluster) {
+		o.Spec.Expose.Gateway = &v1.GatewayExpose{Name: "traefik", Namespace: "traefik", SectionName: "passthrough"}
 	}
+
+	cluster.AssertCreateRejected(aVirtualCluster(both), "set exactly one of ingress and gateway")
+}
+
+func TestTheSchemaRejectsTwoNodesInSharedModeInAProfile(t *testing.T) {
+	cluster := tests.New(t)
+
+	cluster.AssertCreateRejected(factory.Profile(func(p *v1.VirtualClusterProfile) { p.Spec.Mode = v1.Shared; p.Spec.Nodes = 2 }), "shared mode takes 1 or 3 nodes")
+}
+
+func TestTheSchemaAcceptsTwoNodesInVirtualModeInAProfile(t *testing.T) {
+	cluster := tests.New(t)
+
+	cluster.Create(factory.Profile(func(p *v1.VirtualClusterProfile) { p.Spec.Mode = v1.Virtual; p.Spec.Nodes = 2 }))
 }

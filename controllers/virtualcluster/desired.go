@@ -10,52 +10,63 @@ import (
 
 const virtualClusterLabel = "virtualclusters.capstan-operator.github.io/virtual-cluster"
 
-func desired(virtualCluster *v1.VirtualCluster, settings *v1.VirtualClusterSettings) []client.Object {
-	objects := []client.Object{cluster(virtualCluster, settings.Spec)}
-	if settings.Spec.Exposure == v1.ExposureGateway {
-		objects = append(objects, route(virtualCluster, settings.Spec.Gateway))
+func desired(virtualCluster *v1.VirtualCluster, existing *k3k.Cluster) []client.Object {
+	objects := []client.Object{cluster(virtualCluster, existing)}
+	if virtualCluster.Spec.Expose.Gateway != nil {
+		objects = append(objects, route(virtualCluster, *virtualCluster.Spec.Expose.Gateway))
 	}
 
 	return objects
 }
 
-func cluster(virtualCluster *v1.VirtualCluster, settings v1.VirtualClusterSettingsSpec) *k3k.Cluster {
+func cluster(virtualCluster *v1.VirtualCluster, existing *k3k.Cluster) *k3k.Cluster {
 	spec := virtualCluster.Spec
-	servers, agents := spec.Size.Servers(), int32(0)
+	servers, agents := spec.Servers(), spec.Agents()
 
 	cluster := &k3k.Cluster{
 		Name:      virtualCluster.Name,
 		Namespace: virtualCluster.Namespace,
 		Labels:    map[string]string{virtualClusterLabel: virtualCluster.Name},
 		Spec: k3k.ClusterSpec{
-			Mode:    k3k.Shared,
+			Mode:    k3k.Mode(spec.Mode),
 			Servers: &servers,
 			Agents:  &agents,
 			Version: spec.Version,
 			TLSSANs: []string{spec.Hostname},
 			Persistence: &k3k.Persistence{
 				Type:               k3k.Dynamic,
-				StorageRequestSize: spec.Size.Storage(),
+				StorageRequestSize: requestSize(spec, existing),
 			},
 		},
 	}
-	if settings.Exposure != v1.ExposureGateway {
+	if spec.Storage.Class != "" {
+		cluster.Spec.Persistence.StorageClassName = &spec.Storage.Class
+	}
+	if ingress := spec.Expose.Ingress; ingress != nil {
 		cluster.Spec.Expose = &k3k.Expose{Ingress: &k3k.Ingress{
-			IngressClassName: settings.Ingress.ClassName,
-			Annotations:      settings.Ingress.Annotations,
+			IngressClassName: ingress.ClassName,
+			Annotations:      ingress.Annotations,
 		}}
 	}
 
 	return cluster
 }
 
-func route(virtualCluster *v1.VirtualCluster, settings v1.GatewaySettings) *gateway.TLSRoute {
+func requestSize(spec v1.VirtualClusterSpec, existing *k3k.Cluster) string {
+	if existing != nil && existing.Spec.Persistence != nil && existing.Spec.Persistence.StorageRequestSize != "" {
+		return existing.Spec.Persistence.StorageRequestSize
+	}
+
+	return spec.Storage.Size.String()
+}
+
+func route(virtualCluster *v1.VirtualCluster, gw v1.GatewayExpose) *gateway.TLSRoute {
 	return &gateway.TLSRoute{
 		Name:      virtualCluster.Name,
 		Namespace: virtualCluster.Namespace,
 		Labels:    map[string]string{virtualClusterLabel: virtualCluster.Name},
 		Spec: gateway.TLSRouteSpec{
-			ParentRefs: []gateway.ParentReference{{Name: settings.Name, Namespace: settings.Namespace, SectionName: settings.SectionName}},
+			ParentRefs: []gateway.ParentReference{{Name: gw.Name, Namespace: gw.Namespace, SectionName: gw.SectionName}},
 			Hostnames:  []string{virtualCluster.Spec.Hostname},
 			Rules: []gateway.TLSRouteRule{{
 				BackendRefs: []gateway.BackendReference{{Name: k3k.ServiceName(virtualCluster.Name), Port: k3k.ServicePort}},

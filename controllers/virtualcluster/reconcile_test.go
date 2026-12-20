@@ -2,9 +2,12 @@ package virtualcluster_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
+
+	"k8s.io/apimachinery/pkg/api/resource"
 
 	"github.com/capstan-operator/capstan/operatortest"
 
@@ -94,37 +97,56 @@ func TestANewVirtualClusterAppliesOneK3kClusterWithEveryPlatformField(t *testing
 	}
 }
 
-func TestEachSizeGivesItsServersAndStorage(t *testing.T) {
+func TestEachNodeCountGivesItsServersAndAgents(t *testing.T) {
 	cases := []struct {
-		size    v1.Size
+		mode    v1.Mode
+		nodes   int32
 		servers float64
-		storage string
+		agents  float64
 	}{
-		{v1.Small, 1, "1Gi"},
-		{v1.Medium, 1, "5Gi"},
-		{v1.Large, 3, "10Gi"},
+		{v1.Virtual, 1, 1, 0},
+		{v1.Virtual, 2, 1, 1},
+		{v1.Virtual, 3, 3, 0},
+		{v1.Virtual, 5, 3, 2},
+		{v1.Shared, 1, 1, 0},
+		{v1.Shared, 3, 3, 0},
 	}
 
 	for _, c := range cases {
-		t.Run(string(c.size), func(t *testing.T) {
-			outcome := reconcile(t, factory.VirtualCluster(factory.Sized(c.size)))
+		t.Run(fmt.Sprintf("%s with %d nodes", c.mode, c.nodes), func(t *testing.T) {
+			outcome := reconcile(t, factory.VirtualCluster(factory.WithMode(c.mode), factory.WithNodes(c.nodes)))
 
 			sent := payload(t, outcome.Applied[k3k.Cluster]("alice"))
+			if got := at(t, sent, "spec", "mode"); got != string(c.mode) {
+				t.Errorf("spec.mode = %v, want %v", got, c.mode)
+			}
 			if got := at(t, sent, "spec", "servers"); got != c.servers {
 				t.Errorf("spec.servers = %v, want %v", got, c.servers)
 			}
-			if got := at(t, sent, "spec", "persistence", "storageRequestSize"); got != c.storage {
-				t.Errorf("spec.persistence.storageRequestSize = %v, want %v", got, c.storage)
+			if got := at(t, sent, "spec", "agents"); got != c.agents {
+				t.Errorf("spec.agents = %v, want %v", got, c.agents)
 			}
 		})
 	}
 }
 
-func TestAChangedSizeOrVersionUpdatesTheK3kCluster(t *testing.T) {
-	subject := factory.VirtualCluster()
+func TestAStorageClassIsSentToK3kAndAnEmptyOneIsLeftOut(t *testing.T) {
+	withClass := payload(t, reconcile(t, factory.VirtualCluster(factory.WithStorage("fast", "5Gi"))).Applied[k3k.Cluster]("alice"))
+	without := payload(t, reconcile(t, factory.VirtualCluster()).Applied[k3k.Cluster]("alice"))
+
+	if got := lookup(t, withClass, "spec.persistence.storageClassName"); got != "fast" {
+		t.Errorf("spec.persistence.storageClassName = %v, want fast", got)
+	}
+	if _, ok := at(t, without, "spec", "persistence").(map[string]any)["storageClassName"]; ok {
+		t.Errorf("spec.persistence.storageClassName is set, want it left out")
+	}
+}
+
+func TestAChangedVersionOrNodeCountUpdatesTheK3kCluster(t *testing.T) {
+	subject := factory.VirtualCluster(factory.WithMode(v1.Virtual))
 	existing := reconcile(t, subject).Applied[k3k.Cluster]("alice")
 
-	subject.Spec.Size = v1.Large
+	subject.Spec.Nodes = 5
 	subject.Spec.Version = "v1.33.0-k3s1"
 	outcome := reconcile(t, subject, operatortest.WithOwned(existing))
 
@@ -137,5 +159,18 @@ func TestAChangedSizeOrVersionUpdatesTheK3kCluster(t *testing.T) {
 	}
 	if pruned := outcome.Pruned[k3k.Cluster](); len(pruned) != 0 {
 		t.Errorf("pruned %v, want nothing", pruned)
+	}
+}
+
+func TestTheK3kStorageRequestSizeStaysAtItsCreationValueWhenTheSizeGrows(t *testing.T) {
+	subject := factory.VirtualCluster()
+	existing := reconcile(t, subject).Applied[k3k.Cluster]("alice")
+
+	subject.Spec.Storage.Size = resource.MustParse("20Gi")
+	outcome := reconcile(t, subject, operatortest.WithOwned(existing))
+
+	sent := payload(t, outcome.Applied[k3k.Cluster]("alice"))
+	if got := lookup(t, sent, "spec.persistence.storageRequestSize"); got != "5Gi" {
+		t.Errorf("spec.persistence.storageRequestSize = %v, want 5Gi", got)
 	}
 }

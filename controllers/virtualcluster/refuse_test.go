@@ -2,6 +2,10 @@ package virtualcluster_test
 
 import (
 	"testing"
+	"time"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 
 	"github.com/capstan-operator/capstan"
 	"github.com/capstan-operator/capstan/operatortest"
@@ -50,13 +54,55 @@ func TestAK3kClusterOwnedByTheSameVirtualClusterIsNotAConflict(t *testing.T) {
 	}
 }
 
-func TestAHostnameThatAnotherVirtualClusterOwnsIsStillAConflict(t *testing.T) {
+func aged(name string, created time.Time) func(*v1.VirtualCluster) {
+	return func(o *v1.VirtualCluster) {
+		o.Name, o.UID = name, types.UID(name+"-uid")
+		o.CreationTimestamp = metav1.NewTime(created)
+	}
+}
+
+func TestOfTwoVirtualClustersCreatedAtOnceTheOlderProceedsAndTheNewerIsBlocked(t *testing.T) {
+	now := time.Now()
+	older := factory.VirtualCluster(aged("older", now.Add(-time.Minute)))
+	newer := factory.VirtualCluster(aged("newer", now))
+
+	proceeding := reconcile(t, older, operatortest.WithObjects(newer))
+	refused := reconcile(t, newer, operatortest.WithObjects(older))
+
+	proceeding.Applied[k3k.Cluster]("older")
+	if older.Status.Phase == v1.Blocked {
+		t.Errorf("the older phase = Blocked, want it to proceed")
+	}
+	refused.AssertNotReady(virtualcluster.ReasonHostnameTaken)
+	if newer.Status.Phase != v1.Blocked || len(refused.Result.Applied()) != 0 {
+		t.Errorf("the newer phase = %q with %d applied objects, want Blocked and none", newer.Status.Phase, len(refused.Result.Applied()))
+	}
+}
+
+func TestTwoVirtualClustersCreatedAtTheSameInstantAreOrderedByNamespaceAndName(t *testing.T) {
+	now := time.Now()
+	first := factory.VirtualCluster(aged("a", now))
+	second := factory.VirtualCluster(aged("b", now))
+
+	reconcile(t, first, operatortest.WithObjects(second)).Applied[k3k.Cluster]("a")
+	reconcile(t, second, operatortest.WithObjects(first)).AssertNotReady(virtualcluster.ReasonHostnameTaken)
+}
+
+func TestAnOlderVirtualClusterWithAnotherHostnameBlocksNothing(t *testing.T) {
+	now := time.Now()
+	older := factory.VirtualCluster(aged("older", now.Add(-time.Minute)), factory.Serving("other.k8s.acme.com"))
+	newer := factory.VirtualCluster(aged("newer", now))
+
+	reconcile(t, newer, operatortest.WithObjects(older)).Applied[k3k.Cluster]("newer")
+}
+
+func TestAK3kClusterOwnedByAYoungerVirtualClusterNeverBlocksTheOlderOne(t *testing.T) {
 	subject := factory.VirtualCluster()
-	other := factory.VirtualCluster(func(o *v1.VirtualCluster) { o.Name, o.UID = "mallory", "mallory-uid" })
+	other := factory.VirtualCluster(aged("mallory", time.Now().Add(time.Minute)))
 	holder := factory.K3kCluster(factory.Named("tenants", "mallory"), factory.Holding(subject.Spec.Hostname))
 	reconcile(t, other, operatortest.WithOwned(holder))
 
-	outcome := reconcile(t, subject, operatortest.WithObjects(holder))
+	outcome := reconcile(t, subject, operatortest.WithObjects(holder, other))
 
-	outcome.AssertNotReady(virtualcluster.ReasonHostnameTaken)
+	outcome.Applied[k3k.Cluster]("alice")
 }

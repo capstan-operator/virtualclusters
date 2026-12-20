@@ -37,31 +37,21 @@ func register(c controller) {
 	controllers[c.name] = c
 }
 
-func (c controller) settings() string {
+func (c controller) exposure() string {
 	if c.gateway != nil {
-		return fmt.Sprintf(`apiVersion: %s/v1
-kind: VirtualClusterSettings
-metadata:
-  name: cluster
-spec:
-  exposure: gateway
-  gateway:
-    name: %s
-    namespace: %s
-    sectionName: %s
-`, domain, gatewayName, gatewayNamespace, gatewaySection)
+		return fmt.Sprintf(`  expose:
+    gateway:
+      name: %s
+      namespace: %s
+      sectionName: %s
+`, gatewayName, gatewayNamespace, gatewaySection)
 	}
-	return fmt.Sprintf(`apiVersion: %s/v1
-kind: VirtualClusterSettings
-metadata:
-  name: cluster
-spec:
-  exposure: ingress
-  ingress:
-    className: %s
-    annotations:
-      %s: "true"
-`, domain, c.ingress.class, c.ingress.annotation)
+	return fmt.Sprintf(`  expose:
+    ingress:
+      className: %s
+      annotations:
+        %s: "true"
+`, c.ingress.class, c.ingress.annotation)
 }
 
 func fixedService(service string) func(*env) string {

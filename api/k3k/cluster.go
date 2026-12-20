@@ -4,6 +4,8 @@ package k3k
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
+	"strings"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -16,7 +18,10 @@ var GroupVersion = schema.GroupVersion{Group: "k3k.io", Version: "v1beta1"}
 
 type Mode string
 
-const Shared Mode = "shared"
+const (
+	Shared  Mode = "shared"
+	Virtual Mode = "virtual"
+)
 
 type PersistenceType string
 
@@ -53,6 +58,7 @@ type Ingress struct {
 
 type Persistence struct {
 	Type               PersistenceType `json:"type,omitempty"`
+	StorageClassName   *string         `json:"storageClassName,omitempty"`
 	StorageRequestSize string          `json:"storageRequestSize,omitempty"`
 }
 
@@ -66,7 +72,11 @@ const ServicePort int32 = 443
 
 // ServiceName is the name of the server Service that k3k creates for a cluster.
 func ServiceName(cluster string) string {
-	full := "k3k-" + cluster + "-service"
+	return safeName("k3k", cluster, "service")
+}
+
+func safeName(parts ...string) string {
+	full := strings.Join(parts, "-")
 	if len(full) < 64 {
 		return full
 	}
@@ -78,4 +88,18 @@ func ServiceName(cluster string) string {
 	}
 
 	return full[:56] + "-" + digest[:6]
+}
+
+// ServerClaimPrefix is the name of the volumeClaimTemplate of the server StatefulSet.
+const ServerClaimPrefix = "varlibrancherk3s"
+
+// ServerClaimNames are the names of the PVCs of the first servers of a cluster, one for each ordinal.
+func ServerClaimNames(cluster string, servers int32) []string {
+	set := safeName("k3k", cluster, "server")
+	names := make([]string, 0, servers)
+	for ordinal := range servers {
+		names = append(names, fmt.Sprintf("%s-%s-%d", ServerClaimPrefix, set, ordinal))
+	}
+
+	return names
 }

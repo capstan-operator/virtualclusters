@@ -17,10 +17,10 @@ import (
 )
 
 const (
-	domain    = "virtualclusters.capstan-operator.github.io"
+	group     = "virtualclusters.capstan-operator.github.io"
 	namespace = "tenants"
 	name      = "alice"
-	hostname  = name + "." + domain
+	hostname  = name + ".k8s.example.com"
 )
 
 type env struct {
@@ -31,15 +31,21 @@ type env struct {
 	kubeconfig string
 	hostPort   int
 	tools      string
+	mode       string
+	hostname   string
+	nodes      int
 }
 
-func newEnv(t *testing.T, c controller) *env {
+func newEnv(t *testing.T, c controller, mode string, nodes int) *env {
 	t.Helper()
 	work := t.TempDir()
 	return &env{
 		t:          t,
 		controller: c,
-		cluster:    "virtualclusters-" + c.name,
+		cluster:    "virtualclusters-" + c.name + "-" + mode,
+		mode:       mode,
+		hostname:   hostname,
+		nodes:      nodes,
 		work:       work,
 		kubeconfig: filepath.Join(work, "host.kubeconfig"),
 		hostPort:   freePort(t),

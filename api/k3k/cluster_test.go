@@ -1,6 +1,7 @@
 package k3k_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,5 +24,14 @@ func TestTheServiceOfALongClusterNameIsCutAt63CharactersWithADigest(t *testing.T
 	}
 	if !strings.HasPrefix(got, "k3k-"+name[:53]+"-") {
 		t.Errorf("ServiceName = %q, want the first 57 characters of k3k-%s-service, a dash and a digest", got, name)
+	}
+}
+
+func TestTheServerClaimsOfAClusterAreNamedAfterTheStatefulSetAndTheOrdinal(t *testing.T) {
+	got := k3k.ServerClaimNames("alice", 3)
+
+	want := []string{"varlibrancherk3s-k3k-alice-server-0", "varlibrancherk3s-k3k-alice-server-1", "varlibrancherk3s-k3k-alice-server-2"}
+	if !slices.Equal(got, want) {
+		t.Errorf("ServerClaimNames = %v, want %v", got, want)
 	}
 }

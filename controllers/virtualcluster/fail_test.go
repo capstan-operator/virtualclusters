@@ -22,7 +22,7 @@ func TestEachK3kPhaseGivesItsPhaseConditionAndEndpoint(t *testing.T) {
 		endpoint string
 	}{
 		{"no k3k Cluster", nil, v1.Provisioning, metav1.ConditionFalse, "ClusterNotCreated", ""},
-		{"Ready", phased("Ready"), v1.Ready, metav1.ConditionTrue, "ClusterReady", "https://alice." + v1.Domain},
+		{"Ready", phased("Ready"), v1.Ready, metav1.ConditionTrue, "ClusterReady", "https://alice.k8s.acme.com"},
 		{"Failed with no reason", phased("Failed"), v1.Failed, metav1.ConditionFalse, "ClusterFailed", ""},
 		{"Failed with a k3k reason", append(phased("Failed"), reasoned("ServerCrashLoop")), v1.Failed, metav1.ConditionFalse, "ServerCrashLoop", ""},
 		{"empty", phased(""), v1.Provisioning, metav1.ConditionUnknown, "AwaitingK3k", ""},

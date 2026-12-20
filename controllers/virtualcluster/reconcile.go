@@ -12,21 +12,30 @@ import (
 func Reconcile(r *operator.Request, virtualCluster *v1.VirtualCluster) *operator.Result {
 	before := decisionOf(virtualCluster)
 
-	settings, err := r.Require[v1.VirtualClusterSettings]("cluster")
-	if err != nil {
-		return operator.Fail(err)
-	}
-
 	clusters, err := r.List[k3k.Cluster](nil, operator.InAllNamespaces())
 	if err != nil {
 		return operator.Fail(err)
 	}
 
-	if holder := hostnameHolder(virtualCluster, clusters); holder != nil {
+	virtualClusters, err := r.List[v1.VirtualCluster](nil, operator.InAllNamespaces())
+	if err != nil {
+		return operator.Fail(err)
+	}
+
+	if holder := hostnameHolder(virtualCluster, virtualClusters, clusters); holder != "" {
 		return decided(r, before, virtualCluster, blocked(virtualCluster, holder))
 	}
 
-	result := operator.Apply(desired(virtualCluster, settings)...)
+	claims, err := serverClaims(r, virtualCluster)
+	if err != nil {
+		return operator.Fail(err)
+	}
 
-	return decided(r, before, virtualCluster, observe(virtualCluster, r.Owned[k3k.Cluster](), result))
+	existing := r.Owned[k3k.Cluster]()
+	result := operator.Apply(desired(virtualCluster, existing)...)
+	for _, claim := range grown(claims, virtualCluster) {
+		result = result.Patch(claim)
+	}
+
+	return decided(r, before, virtualCluster, observe(virtualCluster, existing, resizing(claims, virtualCluster), result))
 }

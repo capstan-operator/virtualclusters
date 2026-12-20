@@ -3,6 +3,155 @@
     "apiVersion": "apiextensions.k8s.io/v1",
     "kind": "CustomResourceDefinition",
     "metadata": {
+      "name": "virtualclusterprofiles.virtualclusters.capstan-operator.github.io"
+    },
+    "spec": {
+      "group": "virtualclusters.capstan-operator.github.io",
+      "names": {
+        "kind": "VirtualClusterProfile",
+        "listKind": "VirtualClusterProfileList",
+        "plural": "virtualclusterprofiles",
+        "shortNames": [
+          "vcp"
+        ],
+        "singular": "virtualclusterprofile"
+      },
+      "scope": "Cluster",
+      "versions": [
+        {
+          "name": "v1",
+          "schema": {
+            "openAPIV3Schema": {
+              "description": "VirtualClusterProfile holds values for the fields that a VirtualCluster leaves empty. A VirtualCluster picks it with an annotation.",
+              "properties": {
+                "apiVersion": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "metadata": {
+                  "type": "object"
+                },
+                "spec": {
+                  "description": "VirtualClusterProfileSpec has the fields of a VirtualClusterSpec, except the hostname. Every field is optional.",
+                  "properties": {
+                    "expose": {
+                      "description": "Expose is how the API server is reached.",
+                      "properties": {
+                        "gateway": {
+                          "description": "Gateway makes the operator create a Gateway API TLSRoute.",
+                          "properties": {
+                            "name": {
+                              "description": "Name is the Gateway.",
+                              "type": "string"
+                            },
+                            "namespace": {
+                              "description": "Namespace is the namespace of the Gateway.",
+                              "type": "string"
+                            },
+                            "sectionName": {
+                              "description": "SectionName is the TLS listener, in Passthrough mode, on the Gateway.",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "ingress": {
+                          "description": "Ingress makes k3k create an Ingress.",
+                          "properties": {
+                            "annotations": {
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "Annotations are copied onto the Ingress. They must ask the controller for TLS passthrough.",
+                              "type": "object"
+                            },
+                            "className": {
+                              "description": "ClassName is the IngressClass of the Ingress.",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "type": "object",
+                      "x-kubernetes-validations": [
+                        {
+                          "message": "set exactly one of ingress and gateway.",
+                          "rule": "has(self.ingress) != has(self.gateway)"
+                        }
+                      ]
+                    },
+                    "mode": {
+                      "description": "Mode is shared or virtual.",
+                      "enum": [
+                        "shared",
+                        "virtual"
+                      ],
+                      "type": "string"
+                    },
+                    "nodes": {
+                      "description": "Nodes is 1, 2, 3 or 5.",
+                      "enum": [
+                        1,
+                        2,
+                        3,
+                        5
+                      ],
+                      "format": "int32",
+                      "type": "integer"
+                    },
+                    "storage": {
+                      "description": "Storage is the persistent volume of each server.",
+                      "properties": {
+                        "class": {
+                          "description": "Class is the StorageClass. Left out, the default StorageClass of the cluster is used. It cannot change.",
+                          "type": "string"
+                        },
+                        "size": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ],
+                          "description": "Size is the size of the volume of each server. It can grow, never shrink, and only when the StorageClass allows expansion.",
+                          "pattern": "^(\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))))?$",
+                          "x-kubernetes-int-or-string": true
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "version": {
+                      "description": "Version is the K3s version, such as v1.32.1-k3s1.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object",
+                  "x-kubernetes-validations": [
+                    {
+                      "message": "shared mode takes 1 or 3 nodes.",
+                      "rule": "!has(self.mode) || self.mode != 'shared' || !has(self.nodes) || self.nodes == 1 || self.nodes == 3"
+                    }
+                  ]
+                }
+              },
+              "type": "object"
+            }
+          },
+          "served": true,
+          "storage": true
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "apiextensions.k8s.io/v1",
+    "kind": "CustomResourceDefinition",
+    "metadata": {
       "name": "virtualclusters.virtualclusters.capstan-operator.github.io"
     },
     "spec": {
@@ -26,8 +175,13 @@
               "type": "string"
             },
             {
-              "jsonPath": ".spec.size",
-              "name": "Size",
+              "jsonPath": ".spec.mode",
+              "name": "Mode",
+              "type": "string"
+            },
+            {
+              "jsonPath": ".spec.nodes",
+              "name": "Nodes",
               "type": "string"
             },
             {
@@ -63,9 +217,57 @@
                 "spec": {
                   "description": "VirtualClusterSpec is the desired state of a VirtualCluster.",
                   "properties": {
+                    "expose": {
+                      "description": "Expose is how the API server is reached.",
+                      "properties": {
+                        "gateway": {
+                          "description": "Gateway makes the operator create a Gateway API TLSRoute.",
+                          "properties": {
+                            "name": {
+                              "description": "Name is the Gateway.",
+                              "type": "string"
+                            },
+                            "namespace": {
+                              "description": "Namespace is the namespace of the Gateway.",
+                              "type": "string"
+                            },
+                            "sectionName": {
+                              "description": "SectionName is the TLS listener, in Passthrough mode, on the Gateway.",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "ingress": {
+                          "description": "Ingress makes k3k create an Ingress.",
+                          "properties": {
+                            "annotations": {
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "Annotations are copied onto the Ingress. They must ask the controller for TLS passthrough.",
+                              "type": "object"
+                            },
+                            "className": {
+                              "description": "ClassName is the IngressClass of the Ingress.",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "type": "object",
+                      "x-kubernetes-validations": [
+                        {
+                          "message": "set exactly one of ingress and gateway.",
+                          "rule": "has(self.ingress) != has(self.gateway)"
+                        }
+                      ]
+                    },
                     "hostname": {
-                      "description": "Hostname is one DNS label under the platform domain. It cannot change, because its certificate is already issued.",
-                      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?\\.virtualclusters\\.capstan-operator\\.github\\.io$",
+                      "description": "Hostname is the DNS name of the virtual API server, such as alice.k8s.acme.com. It cannot change, because k3k issues the certificate once. It feeds the certificate, the Ingress or TLSRoute host and the endpoint.",
+                      "maxLength": 253,
+                      "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*$",
                       "type": "string",
                       "x-kubernetes-validations": [
                         {
@@ -74,27 +276,70 @@
                         }
                       ]
                     },
-                    "size": {
-                      "description": "Size is small, medium or large.",
+                    "mode": {
+                      "description": "Mode is shared or virtual. It cannot change.",
                       "enum": [
-                        "small",
-                        "medium",
-                        "large"
+                        "shared",
+                        "virtual"
                       ],
-                      "type": "string"
+                      "type": "string",
+                      "x-kubernetes-validations": [
+                        {
+                          "message": "mode is immutable",
+                          "rule": "self == oldSelf"
+                        }
+                      ]
+                    },
+                    "nodes": {
+                      "description": "Nodes is 1, 2, 3 or 5. One server for 1 and 2, three servers for 3 and 5, the rest are agents. Shared mode takes 1 or 3.",
+                      "enum": [
+                        1,
+                        2,
+                        3,
+                        5
+                      ],
+                      "format": "int32",
+                      "type": "integer"
+                    },
+                    "storage": {
+                      "description": "Storage is the persistent volume of each server.",
+                      "properties": {
+                        "class": {
+                          "description": "Class is the StorageClass. Left out, the default StorageClass of the cluster is used. It cannot change.",
+                          "type": "string"
+                        },
+                        "size": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ],
+                          "description": "Size is the size of the volume of each server. It can grow, never shrink, and only when the StorageClass allows expansion.",
+                          "pattern": "^(\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))))?$",
+                          "x-kubernetes-int-or-string": true
+                        }
+                      },
+                      "type": "object"
                     },
                     "version": {
                       "description": "Version is the K3s version, such as v1.32.1-k3s1.",
-                      "minLength": 1,
                       "type": "string"
                     }
                   },
-                  "required": [
-                    "hostname",
-                    "size",
-                    "version"
-                  ],
-                  "type": "object"
+                  "type": "object",
+                  "x-kubernetes-validations": [
+                    {
+                      "message": "shared mode takes 1 or 3 nodes.",
+                      "rule": "!has(self.mode) || self.mode != 'shared' || !has(self.nodes) || self.nodes == 1 || self.nodes == 3"
+                    },
+                    {
+                      "message": "storage.class is immutable.",
+                      "rule": "!has(oldSelf.storage) || !has(self.storage) || (has(self.storage.class) == has(oldSelf.storage.class) \u0026\u0026 (!has(self.storage.class) || self.storage.class == oldSelf.storage.class))"
+                    }
+                  ]
                 },
                 "status": {
                   "description": "VirtualClusterStatus is the observed state of a VirtualCluster.",
@@ -152,7 +397,7 @@
                       "x-kubernetes-list-type": "map"
                     },
                     "endpoint": {
-                      "description": "Endpoint is the URL of the virtual API server. It is set only when the phase is Ready.",
+                      "description": "Endpoint is the URL of the virtual API server. It is set while the phase is Ready or Resizing.",
                       "type": "string"
                     },
                     "observedGeneration": {
@@ -161,7 +406,7 @@
                       "type": "integer"
                     },
                     "phase": {
-                      "description": "Phase is Provisioning, Ready, Blocked or Failed.",
+                      "description": "Phase is Provisioning, Ready, Resizing, Blocked or Failed.",
                       "type": "string"
                     },
                     "selector": {
@@ -180,129 +425,6 @@
           "subresources": {
             "status": {}
           }
-        }
-      ]
-    }
-  },
-  {
-    "apiVersion": "apiextensions.k8s.io/v1",
-    "kind": "CustomResourceDefinition",
-    "metadata": {
-      "name": "virtualclustersettings.virtualclusters.capstan-operator.github.io"
-    },
-    "spec": {
-      "group": "virtualclusters.capstan-operator.github.io",
-      "names": {
-        "kind": "VirtualClusterSettings",
-        "listKind": "VirtualClusterSettingsList",
-        "plural": "virtualclustersettings",
-        "singular": "virtualclustersettings"
-      },
-      "scope": "Cluster",
-      "versions": [
-        {
-          "name": "v1",
-          "schema": {
-            "openAPIV3Schema": {
-              "description": "VirtualClusterSettings holds how the operator exposes the API server of every virtual cluster. An admin changes it while the operator runs.",
-              "properties": {
-                "apiVersion": {
-                  "type": "string"
-                },
-                "kind": {
-                  "type": "string"
-                },
-                "metadata": {
-                  "type": "object"
-                },
-                "spec": {
-                  "default": {
-                    "exposure": "ingress",
-                    "ingress": {
-                      "annotations": {
-                        "nginx.ingress.kubernetes.io/ssl-passthrough": "true"
-                      },
-                      "className": "nginx"
-                    }
-                  },
-                  "description": "VirtualClusterSettingsSpec is the desired state of a VirtualClusterSettings.",
-                  "properties": {
-                    "exposure": {
-                      "default": "ingress",
-                      "description": "Exposure is how a tenant's API server is reached: through an Ingress, or through a Gateway API TLSRoute. Both pass TLS through.",
-                      "enum": [
-                        "ingress",
-                        "gateway"
-                      ],
-                      "type": "string"
-                    },
-                    "gateway": {
-                      "description": "Gateway applies when exposure is gateway.",
-                      "properties": {
-                        "name": {
-                          "description": "Name is the Gateway. It is required when exposure is gateway.",
-                          "type": "string"
-                        },
-                        "namespace": {
-                          "description": "Namespace is the namespace of the Gateway. Without it, the Gateway is in the namespace of the route.",
-                          "type": "string"
-                        },
-                        "sectionName": {
-                          "description": "SectionName is the TLS listener, in Passthrough mode, on the Gateway.",
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "ingress": {
-                      "default": {
-                        "annotations": {
-                          "nginx.ingress.kubernetes.io/ssl-passthrough": "true"
-                        },
-                        "className": "nginx"
-                      },
-                      "description": "Ingress applies when exposure is ingress.",
-                      "properties": {
-                        "annotations": {
-                          "additionalProperties": {
-                            "type": "string"
-                          },
-                          "default": {
-                            "nginx.ingress.kubernetes.io/ssl-passthrough": "true"
-                          },
-                          "description": "Annotations are copied onto the Ingress. They must ask the controller for TLS passthrough. Left out, they are nginx.ingress.kubernetes.io/ssl-passthrough: \"true\".",
-                          "type": "object"
-                        },
-                        "className": {
-                          "default": "nginx",
-                          "description": "ClassName is the IngressClass of the Ingress.",
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  },
-                  "type": "object",
-                  "x-kubernetes-validations": [
-                    {
-                      "message": "gateway.name is required when exposure is gateway.",
-                      "rule": "self.exposure != 'gateway' || (has(self.gateway) \u0026\u0026 has(self.gateway.name) \u0026\u0026 self.gateway.name != '')"
-                    }
-                  ]
-                }
-              },
-              "type": "object",
-              "x-kubernetes-validations": [
-                {
-                  "fieldPath": ".metadata",
-                  "message": "the only allowed name is cluster",
-                  "rule": "self.metadata.name == \"cluster\""
-                }
-              ]
-            }
-          },
-          "served": true,
-          "storage": true
         }
       ]
     }

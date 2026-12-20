@@ -17,10 +17,10 @@ import (
 func (e *env) reachVirtualAPIServer() {
 	e.t.Helper()
 	address := e.address()
-	e.step("the virtual API server answers through %s with SNI %s", address, hostname)
+	e.step("the virtual API server answers through %s with SNI %s", address, e.hostname)
 	roots := e.virtualClusterRoots()
 	eventually(e.t, 6*time.Minute, "the virtual API server through "+e.controller.name, func() error {
-		return handshake(address, roots)
+		return handshake(address, e.hostname, roots)
 	})
 }
 
@@ -51,7 +51,7 @@ func (e *env) virtualClusterRoots() *x509.CertPool {
 	return roots
 }
 
-func handshake(address string, roots *x509.CertPool) error {
+func handshake(address, hostname string, roots *x509.CertPool) error {
 	dialer := &net.Dialer{Timeout: 10 * time.Second}
 	conn, err := tls.DialWithDialer(dialer, "tcp", address, &tls.Config{ServerName: hostname, RootCAs: roots})
 	if err != nil {
