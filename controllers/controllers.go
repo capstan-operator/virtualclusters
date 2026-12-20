@@ -23,6 +23,7 @@ func All(c *operator.Router, cfg *operator.Config) {
 		Watches[v1.VirtualCluster]().
 		Patches[corev1.PersistentVolumeClaim]().
 		Watches[corev1.PersistentVolumeClaim]().
+		Watches[corev1.Pod]().
 		Finalize(virtualcluster.Finalize).
 		Every(300 * time.Second)
 	c.Mutate(virtualcluster.ApplyProfile).OnCreate().Reads[v1.VirtualClusterProfile]()

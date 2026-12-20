@@ -3,9 +3,11 @@ package virtualcluster
 import (
 	"fmt"
 
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 
 	"github.com/capstan-operator/capstan"
+	"github.com/capstan-operator/capstan/date"
 
 	"github.com/capstan-operator/virtualclusters/api/k3k"
 	v1 "github.com/capstan-operator/virtualclusters/api/v1"
@@ -21,7 +23,7 @@ const (
 	k3kTerminating  = "Terminating"
 )
 
-func observe(virtualCluster *v1.VirtualCluster, cluster *k3k.Cluster, growing string, result *operator.Result) *operator.Result {
+func observe(r *operator.Request, virtualCluster *v1.VirtualCluster, cluster *k3k.Cluster, pods []*corev1.Pod, growing string, result *operator.Result) *operator.Result {
 	virtualCluster.Status.Phase = v1.Provisioning
 	virtualCluster.Status.Endpoint = ""
 
@@ -45,6 +47,14 @@ func observe(virtualCluster *v1.VirtualCluster, cluster *k3k.Cluster, growing st
 		return result.Ready(ReasonClusterReady, "serving at %s.", virtualCluster.Status.Endpoint)
 	case k3kFailed:
 		virtualCluster.Status.Phase = v1.Failed
+		if broken := brokenServer(pods); broken != "" {
+			return result.NotReadyf(ReasonServerNotStarting, "%s", broken)
+		}
+		if wait := startingFor(pods, cluster.CreationTimestamp.Time, date.Now(r)); wait > 0 {
+			virtualCluster.Status.Phase = v1.Provisioning
+
+			return result.NotReadyf(ReasonAwaitingK3k, "k3k is still starting: %s", messageOf(words, name+" reports Failed.")).RequeueAfter(wait)
+		}
 
 		return result.NotReadyf(reasonOf(words, ReasonClusterFailed), "%s", messageOf(words, name+" reports Failed."))
 	case "", k3kUnknown:

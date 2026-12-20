@@ -247,11 +247,11 @@ kind's `local-path` StorageClass cannot expand. A size increase on kind is refus
 
 | Phase | Meaning |
 |---|---|
-| `Provisioning` | k3k has not finished, or has not reported a phase. |
+| `Provisioning` | k3k has not finished, has not reported a phase, or reported `Failed` while its server pods are still starting. |
 | `Ready` | The virtual API server serves. |
 | `Resizing` | The server volumes grow to `storage.size`. |
 | `Blocked` | Another VirtualCluster, or a k3k `Cluster` that no VirtualCluster owns, already holds the hostname. The oldest VirtualCluster wins, and namespace and name break a tie. A `HostnameTaken` event says which. |
-| `Failed` | k3k reports `Failed`. |
+| `Failed` | k3k reports `Failed` and a server pod cannot start (`ServerNotStarting`), 15 minutes passed since its `Cluster` was created and no server pod runs, or every server pod has run for 2 minutes. |
 
 The k3k `Cluster` has an owner reference, so deleting the VirtualCluster deletes it.
 

@@ -31,11 +31,16 @@ func Reconcile(r *operator.Request, virtualCluster *v1.VirtualCluster) *operator
 		return operator.Fail(err)
 	}
 
+	pods, err := serverPods(r, virtualCluster)
+	if err != nil {
+		return operator.Fail(err)
+	}
+
 	existing := r.Owned[k3k.Cluster]()
 	result := operator.Apply(desired(virtualCluster, existing)...)
 	for _, claim := range grown(claims, virtualCluster) {
 		result = result.Patch(claim)
 	}
 
-	return decided(r, before, virtualCluster, observe(virtualCluster, existing, resizing(claims, virtualCluster), result))
+	return decided(r, before, virtualCluster, observe(r, virtualCluster, existing, pods, resizing(claims, virtualCluster), result))
 }
