@@ -1,0 +1,31 @@
+name: E2E
+
+on:
+  push:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'e2e'
+    name: ${{ matrix.controller }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        controller: [ingress-nginx, haproxy, traefik, envoy-gateway, istio, cilium]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go test -tags e2e ./tests/e2e -run 'TestExposure/${{ matrix.controller }}$' -timeout 25m

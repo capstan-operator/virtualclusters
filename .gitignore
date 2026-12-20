@@ -1,0 +1,6 @@
+deploy/
+.env
+/bin/
+go.work
+go.work.sum
+/spec.md

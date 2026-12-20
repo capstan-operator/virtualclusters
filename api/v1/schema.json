@@ -1,0 +1,310 @@
+[
+  {
+    "apiVersion": "apiextensions.k8s.io/v1",
+    "kind": "CustomResourceDefinition",
+    "metadata": {
+      "name": "virtualclusters.virtualclusters.capstan-operator.github.io"
+    },
+    "spec": {
+      "group": "virtualclusters.capstan-operator.github.io",
+      "names": {
+        "kind": "VirtualCluster",
+        "listKind": "VirtualClusterList",
+        "plural": "virtualclusters",
+        "shortNames": [
+          "vc"
+        ],
+        "singular": "virtualcluster"
+      },
+      "scope": "Namespaced",
+      "versions": [
+        {
+          "additionalPrinterColumns": [
+            {
+              "jsonPath": ".spec.hostname",
+              "name": "Hostname",
+              "type": "string"
+            },
+            {
+              "jsonPath": ".spec.size",
+              "name": "Size",
+              "type": "string"
+            },
+            {
+              "jsonPath": ".status.phase",
+              "name": "Phase",
+              "type": "string"
+            },
+            {
+              "jsonPath": ".status.endpoint",
+              "name": "Endpoint",
+              "type": "string"
+            },
+            {
+              "jsonPath": ".metadata.creationTimestamp",
+              "name": "Age",
+              "type": "date"
+            }
+          ],
+          "name": "v1",
+          "schema": {
+            "openAPIV3Schema": {
+              "description": "VirtualCluster is a virtual cluster at the hostname of a tenant.",
+              "properties": {
+                "apiVersion": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "metadata": {
+                  "type": "object"
+                },
+                "spec": {
+                  "description": "VirtualClusterSpec is the desired state of a VirtualCluster.",
+                  "properties": {
+                    "hostname": {
+                      "description": "Hostname is one DNS label under the platform domain. It cannot change, because its certificate is already issued.",
+                      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?\\.virtualclusters\\.capstan-operator\\.github\\.io$",
+                      "type": "string",
+                      "x-kubernetes-validations": [
+                        {
+                          "message": "hostname is immutable",
+                          "rule": "self == oldSelf"
+                        }
+                      ]
+                    },
+                    "size": {
+                      "description": "Size is small, medium or large.",
+                      "enum": [
+                        "small",
+                        "medium",
+                        "large"
+                      ],
+                      "type": "string"
+                    },
+                    "version": {
+                      "description": "Version is the K3s version, such as v1.32.1-k3s1.",
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "hostname",
+                    "size",
+                    "version"
+                  ],
+                  "type": "object"
+                },
+                "status": {
+                  "description": "VirtualClusterStatus is the observed state of a VirtualCluster.",
+                  "properties": {
+                    "conditions": {
+                      "description": "Conditions are the latest observations of the resource.",
+                      "items": {
+                        "properties": {
+                          "lastTransitionTime": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "message": {
+                            "maxLength": 32768,
+                            "type": "string"
+                          },
+                          "observedGeneration": {
+                            "format": "int64",
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "maxLength": 1024,
+                            "minLength": 1,
+                            "pattern": "^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$",
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "True",
+                              "False",
+                              "Unknown"
+                            ],
+                            "type": "string"
+                          },
+                          "type": {
+                            "maxLength": 316,
+                            "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "status",
+                          "lastTransitionTime",
+                          "reason",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array",
+                      "x-kubernetes-list-map-keys": [
+                        "type"
+                      ],
+                      "x-kubernetes-list-type": "map"
+                    },
+                    "endpoint": {
+                      "description": "Endpoint is the URL of the virtual API server. It is set only when the phase is Ready.",
+                      "type": "string"
+                    },
+                    "observedGeneration": {
+                      "description": "ObservedGeneration is the generation of the spec that the operator last reconciled.",
+                      "format": "int64",
+                      "type": "integer"
+                    },
+                    "phase": {
+                      "description": "Phase is Provisioning, Ready, Blocked or Failed.",
+                      "type": "string"
+                    },
+                    "selector": {
+                      "description": "Selector selects the pods of the resource. The framework writes it for a resource that has Spec.Replicas and Status.Replicas, so HPA can scale it.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "served": true,
+          "storage": true,
+          "subresources": {
+            "status": {}
+          }
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "apiextensions.k8s.io/v1",
+    "kind": "CustomResourceDefinition",
+    "metadata": {
+      "name": "virtualclustersettings.virtualclusters.capstan-operator.github.io"
+    },
+    "spec": {
+      "group": "virtualclusters.capstan-operator.github.io",
+      "names": {
+        "kind": "VirtualClusterSettings",
+        "listKind": "VirtualClusterSettingsList",
+        "plural": "virtualclustersettings",
+        "singular": "virtualclustersettings"
+      },
+      "scope": "Cluster",
+      "versions": [
+        {
+          "name": "v1",
+          "schema": {
+            "openAPIV3Schema": {
+              "description": "VirtualClusterSettings holds how the operator exposes the API server of every virtual cluster. An admin changes it while the operator runs.",
+              "properties": {
+                "apiVersion": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "metadata": {
+                  "type": "object"
+                },
+                "spec": {
+                  "default": {
+                    "exposure": "ingress",
+                    "ingress": {
+                      "annotations": {
+                        "nginx.ingress.kubernetes.io/ssl-passthrough": "true"
+                      },
+                      "className": "nginx"
+                    }
+                  },
+                  "description": "VirtualClusterSettingsSpec is the desired state of a VirtualClusterSettings.",
+                  "properties": {
+                    "exposure": {
+                      "default": "ingress",
+                      "description": "Exposure is how a tenant's API server is reached: through an Ingress, or through a Gateway API TLSRoute. Both pass TLS through.",
+                      "enum": [
+                        "ingress",
+                        "gateway"
+                      ],
+                      "type": "string"
+                    },
+                    "gateway": {
+                      "description": "Gateway applies when exposure is gateway.",
+                      "properties": {
+                        "name": {
+                          "description": "Name is the Gateway. It is required when exposure is gateway.",
+                          "type": "string"
+                        },
+                        "namespace": {
+                          "description": "Namespace is the namespace of the Gateway. Without it, the Gateway is in the namespace of the route.",
+                          "type": "string"
+                        },
+                        "sectionName": {
+                          "description": "SectionName is the TLS listener, in Passthrough mode, on the Gateway.",
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "ingress": {
+                      "default": {
+                        "annotations": {
+                          "nginx.ingress.kubernetes.io/ssl-passthrough": "true"
+                        },
+                        "className": "nginx"
+                      },
+                      "description": "Ingress applies when exposure is ingress.",
+                      "properties": {
+                        "annotations": {
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "default": {
+                            "nginx.ingress.kubernetes.io/ssl-passthrough": "true"
+                          },
+                          "description": "Annotations are copied onto the Ingress. They must ask the controller for TLS passthrough. Left out, they are nginx.ingress.kubernetes.io/ssl-passthrough: \"true\".",
+                          "type": "object"
+                        },
+                        "className": {
+                          "default": "nginx",
+                          "description": "ClassName is the IngressClass of the Ingress.",
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "type": "object",
+                  "x-kubernetes-validations": [
+                    {
+                      "message": "gateway.name is required when exposure is gateway.",
+                      "rule": "self.exposure != 'gateway' || (has(self.gateway) \u0026\u0026 has(self.gateway.name) \u0026\u0026 self.gateway.name != '')"
+                    }
+                  ]
+                }
+              },
+              "type": "object",
+              "x-kubernetes-validations": [
+                {
+                  "fieldPath": ".metadata",
+                  "message": "the only allowed name is cluster",
+                  "rule": "self.metadata.name == \"cluster\""
+                }
+              ]
+            }
+          },
+          "served": true,
+          "storage": true
+        }
+      ]
+    }
+  }
+]
