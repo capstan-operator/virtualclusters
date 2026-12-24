@@ -28,7 +28,7 @@ func observe(r *operator.Request, virtualCluster *v1.VirtualCluster, cluster *k3
 	virtualCluster.Status.Endpoint = ""
 
 	if cluster == nil {
-		return result.NotReadyf(ReasonClusterNotCreated, "the k3k Cluster does not exist yet.")
+		return result.NotReady(ReasonClusterNotCreated, "the k3k Cluster does not exist yet.")
 	}
 
 	name := cluster.Namespace + "/" + cluster.Name
@@ -40,7 +40,7 @@ func observe(r *operator.Request, virtualCluster *v1.VirtualCluster, cluster *k3
 		if growing != "" {
 			virtualCluster.Status.Phase = v1.Resizing
 
-			return result.NotReadyf(ReasonResizing, "%s", growing)
+			return result.NotReady(ReasonResizing, "%s", growing)
 		}
 		virtualCluster.Status.Phase = v1.Ready
 
@@ -48,21 +48,21 @@ func observe(r *operator.Request, virtualCluster *v1.VirtualCluster, cluster *k3
 	case k3kFailed:
 		virtualCluster.Status.Phase = v1.Failed
 		if broken := brokenServer(pods); broken != "" {
-			return result.NotReadyf(ReasonServerNotStarting, "%s", broken)
+			return result.NotReady(ReasonServerNotStarting, "%s", broken)
 		}
 		if wait := startingFor(pods, cluster.CreationTimestamp.Time, date.Now(r)); wait > 0 {
 			virtualCluster.Status.Phase = v1.Provisioning
 
-			return result.NotReadyf(ReasonAwaitingK3k, "k3k is still starting: %s", messageOf(words, name+" reports Failed.")).RequeueAfter(wait)
+			return result.NotReady(ReasonAwaitingK3k, "k3k is still starting: %s", messageOf(words, name+" reports Failed.")).RequeueAfter(wait)
 		}
 
-		return result.NotReadyf(reasonOf(words, ReasonClusterFailed), "%s", messageOf(words, name+" reports Failed."))
+		return result.NotReady(reasonOf(words, ReasonClusterFailed), "%s", messageOf(words, name+" reports Failed."))
 	case "", k3kUnknown:
 		return result.Unknown(ReasonAwaitingK3k, "%s has not reported a phase yet.", name)
 	case k3kRestoring:
-		return result.NotReadyf(ReasonRestoring, "%s", messageOf(words, name+" is Restoring."))
+		return result.NotReady(ReasonRestoring, "%s", messageOf(words, name+" is Restoring."))
 	case k3kPending, k3kProvisioning, k3kTerminating:
-		return result.NotReadyf(phase, "%s", messageOf(words, fmt.Sprintf("%s is %s.", name, phase)))
+		return result.NotReady(phase, "%s", messageOf(words, fmt.Sprintf("%s is %s.", name, phase)))
 	default:
 		return result.Unknown(ReasonUnrecognisedPhase, "%s reports the phase %q.", name, phase)
 	}

@@ -37,7 +37,7 @@ func TestEachK3kPhaseGivesItsPhaseConditionAndEndpoint(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			subject := factory.VirtualCluster()
-			var opts []operatortest.Option
+			var opts []operatortest.ReconcileOption
 			if c.cluster != nil {
 				opts = append(opts, operatortest.WithOwned(factory.K3kCluster(append(c.cluster, factory.Named("tenants", "alice"))...)))
 			}
