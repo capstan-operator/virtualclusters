@@ -47,6 +47,6 @@ func blocked(virtualCluster *v1.VirtualCluster, holder string) *operator.Result 
 	virtualCluster.Status.Endpoint = ""
 	hostname, name := virtualCluster.Spec.Hostname, holder
 
-	return operator.NotReadyf(ReasonHostnameTaken, "%s already serves %s.", name, hostname).
+	return operator.NotReady(ReasonHostnameTaken, "%s already serves %s.", name, hostname).
 		Event(operator.Warning, ReasonHostnameTaken, "%s is already a SAN on %s; refusing to issue a second certificate for it.", hostname, name)
 }

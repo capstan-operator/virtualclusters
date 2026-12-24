@@ -16,9 +16,9 @@ import (
 
 var graceNow = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
-func failedK3k(age time.Duration, pods ...*corev1.Pod) []operatortest.Option {
+func failedK3k(age time.Duration, pods ...*corev1.Pod) []operatortest.ReconcileOption {
 	cluster := factory.K3kCluster(factory.Named("tenants", "alice"), factory.InPhase("Failed"), factory.CreatedAt(graceNow.Add(-age)), reasoned("BootstrapTimeout"))
-	opts := []operatortest.Option{operatortest.WithNow(graceNow), operatortest.WithOwned(cluster)}
+	opts := []operatortest.ReconcileOption{operatortest.WithNow(graceNow), operatortest.WithOwned(cluster)}
 	for _, pod := range pods {
 		opts = append(opts, operatortest.WithObjects(pod))
 	}
