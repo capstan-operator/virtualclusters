@@ -27,6 +27,20 @@ func TestTheSchemaAcceptsAHostnameWithAnyNumberOfLabels(t *testing.T) {
 	cluster.Create(aVirtualCluster(func(o *v1.VirtualCluster) { o.Name = "bob"; o.Spec.Hostname = "bob.example.org" }))
 }
 
+func TestTheSchemaRejectsAVersionThatIsNotAK3sSemver(t *testing.T) {
+	cluster := tests.New(t)
+
+	for _, version := range []string{"v1.30", "1.30.2-k3s1", "v1.30.2+build", "v1.30.2", "v1.30.2-rc1"} {
+		cluster.AssertCreateRejected(aVirtualCluster(factory.Versioned(version)), "version")
+	}
+}
+
+func TestTheSchemaAcceptsAK3sVersion(t *testing.T) {
+	cluster := tests.New(t)
+
+	cluster.Create(aVirtualCluster(factory.Versioned("v1.30.2-k3s1")))
+}
+
 func TestTheSchemaRejectsAChangeOfHostname(t *testing.T) {
 	cluster := tests.New(t)
 	cluster.Create(aVirtualCluster())

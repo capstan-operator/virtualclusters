@@ -86,6 +86,7 @@ type VirtualClusterStatus struct {
 func (s *VirtualClusterSpec) Rules() schema.Rules {
 	return schema.For(s,
 		schema.Field(&s.Hostname, schema.Pattern(hostnamePattern), schema.Max(253), schema.Immutable()),
+		schema.Field(&s.Version, schema.Semver().RequireVPrefix().Prerelease(`k3s[0-9]+`).NoBuild()),
 		schema.Field(&s.Mode, schema.In(Shared, Virtual), schema.Immutable()),
 		schema.Field(&s.Nodes, schema.In(1, 2, 3, 5)),
 		schema.CEL(sharedNodesRule, "shared mode takes 1 or 3 nodes."),
