@@ -257,6 +257,14 @@ The k3k `Cluster` has an owner reference, so deleting the VirtualCluster deletes
 
 ## Development
 
+Install [mise](https://mise.jdx.dev/), then run:
+
+```sh
+mise install
+```
+
+This installs Go, golangci-lint, pre-commit, helm and kubeconform, and sets up the git hooks. Commits run the format, vet, tidy, fix and lint checks. Pushes run the tests, then the chart checks.
+
 ```bash
 capstan test
 capstan fmt
