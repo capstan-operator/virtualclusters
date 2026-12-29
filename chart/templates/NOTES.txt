@@ -1,7 +1,7 @@
 virtualclusters {{ .Chart.AppVersion }} is installed in {{ .Release.Namespace }}.
 
 It needs these in the cluster:
-  - k3k 1.1.0 (chart k3k from https://rancher.github.io/k3k)
+  - k3k 1.3.0 (chart k3k from https://rancher.github.io/k3k)
   - the Gateway API CRDs with TLSRoute (v1.7.0)
   - an ingress controller or a Gateway controller with TLS passthrough
 

@@ -4,7 +4,7 @@ package e2e
 
 import "strings"
 
-const k3kVersion = "1.1.0"
+const k3kVersion = "1.3.0"
 
 func (e *env) installK3k() {
 	e.t.Helper()

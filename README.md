@@ -6,7 +6,7 @@ A tenant writes one `VirtualCluster`. The operator creates the k3k `Cluster`, th
 
 ## Requirements
 
-- k3k 1.1.0 on the host cluster. The operator does not install it.
+- k3k 1.3.0 on the host cluster. The operator does not install it.
 - The Gateway API CRDs, with `TLSRoute` v1. The operator stops at startup without them, also when you use an Ingress.
 - An ingress controller or a Gateway API implementation that passes TLS through. k3k terminates TLS in the virtual API server, so the controller must not.
 
@@ -16,7 +16,7 @@ Install k3k.
 
 ```bash
 helm repo add k3k https://rancher.github.io/k3k
-helm install k3k k3k/k3k --version 1.1.0 -n k3k-system --create-namespace
+helm install k3k k3k/k3k --version 1.3.0 -n k3k-system --create-namespace
 ```
 
 Install the Gateway API CRDs.
